@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>사이다 반격 : 직장상사 스트레스 해소 (v0.1.3)</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="toastBanner" class="toast-banner"></div>
+
+  <main class="app-shell">
+    <!-- ==================== 1. 시작 페이지 (BUG-003) ==================== -->
+    <section id="startScreen" class="screen-view hero-screen">
+      <div class="hero-header">
+        <span id="otaVersionPill" class="ver-pill">v0.1.3 · GAM-CAS / BOSS · OTA</span>
+        <h1 class="hero-title">🫧 사이다 반격</h1>
+        <p class="hero-subtitle">직장상사 스트레스 해소 60fps 팩트폭격 액션</p>
+      </div>
+
+      <div class="summary-card">
+        <div id="startTargetBoss" class="target-banner">최상무 (임원) · 악역도 ★★★★ MAX</div>
+        <div class="stat-grid-2">
+          <div class="stat-box">
+            <div class="stat-k">현재 진행 스테이지</div>
+            <div id="startStageLabel" class="stat-v cyan">STAGE 1</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-k">보유 사이다 포인트</div>
+            <div id="startPointsLabel" class="stat-v gold">0 P</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-k">출근길 연속 출석</div>
+            <div id="startStreakLabel" class="stat-v">1일 연속</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-k">누적 격파 상사</div>
+            <div id="startDefeatedLabel" class="stat-v">0명 격파</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hero-actions">
+        <button id="startGameBtn" class="btn-attack">⚡ STAGE 1 사이다 반격 시작</button>
+        <div class="quick-tools">
+          <button id="startBossBtn" class="tool-btn">👔 상사 선택</button>
+          <button id="startAttendanceBtn" class="tool-btn">📅 출석체크</button>
+          <button id="startExitBtn" class="tool-btn">🚪 종료하기</button>
+        </div>
+        <div class="ota-bar">
+          <button id="otaRefreshBtn" class="ota-btn">🔄 OTA 즉시 갱신</button>
+          <button id="apkDirectBtn" class="ota-btn apk">📥 최신 APK 1탭 받기</button>
+        </div>
+        <div id="otaMetaLine" class="ota-meta-line">GitHub Pages 자동 업데이트 대기 중...</div>
+      </div>
+    </section>
+
+    <!-- ==================== 2. 메인 전투 페이지 ==================== -->
+    <section id="gameScreen" class="screen-view" style="display:none">
+      <header class="top-bar">
+        <div class="brand-title">🫧 사이다 반격</div>
+        <div class="top-actions">
+          <span class="pill points">⚡ <span id="pointsDisplay">0</span></span>
+          <button id="autoAdvanceBtn" class="icon-btn toggle-auto active" title="스테이지 자동진행 토글">⏩ 자동진행 ON</button>
+          <button id="attendanceBtn" class="icon-btn" title="출석체크">📅 <span id="streakDisplay">1일</span></button>
+          <button id="muteBtn" class="icon-btn" title="효과음">🔊</button>
+          <button id="openExitBtn" class="icon-btn" title="종료하기">🚪</button>
+        </div>
+      </header>
+
+      <section class="hud-panel">
+        <div class="hud-row">
+          <span id="stageBadge" class="stage-badge">STAGE 1</span>
+          <span id="hiddenSkillBadge" class="hidden-badge">🔥 2X 폭주 ON</span>
+          <span id="comboBadge" class="combo-badge">READY</span>
+        </div>
+
+        <div class="bar-track">
+          <div id="bossHpFill" class="bar-fill hp"></div>
+          <div id="bossHpText" class="bar-label">100 / 100</div>
+        </div>
+
+        <div class="bar-track small" title="사이다 피버 게이지">
+          <div id="feverFill" class="bar-fill fever" style="width:0%"></div>
+        </div>
+
+        <div id="mentalBarWrap" class="bar-track" style="display:none">
+          <div id="mentalFill" class="bar-fill mental"></div>
+          <div id="mentalText" class="bar-label">멘탈 100%</div>
+        </div>
+      </section>
+
+      <!-- 일반 스테이지 1.6초 자동 전환 배너 (BUG-002) -->
+      <div id="autoClearBanner" class="auto-clear-banner">
+        <div class="auto-clear-top">
+          <span id="autoClearText">🫧 STAGE 1 격파! 1.6초 후 자동 진행</span>
+          <button id="autoBannerDoubleBtn" class="btn-mini-ad">🎬 2배 광고</button>
+        </div>
+        <div class="auto-progress-track">
+          <div id="autoClearProgressFill" class="auto-progress-fill"></div>
+        </div>
+      </div>
+
+      <section class="arena-wrap">
+        <canvas id="gameCanvas" width="400" height="430"></canvas>
+      </section>
+
+      <section class="action-zone">
+        <button id="attackBtn" class="btn-attack">⚡ 타이밍 맞춰 사이다 반격! (SPACE)</button>
+        <div class="quick-tools">
+          <button id="openBossModalBtn" class="tool-btn">👔 상사 커스텀</button>
+          <button id="shareCardBtn" class="tool-btn">📸 9:16 인증카드</button>
+          <button id="resetHintBtn" class="tool-btn" onclick="alert('자동 저장(CoreStorage)이 활성화되어 있습니다.')">💾 자동저장 ON</button>
+        </div>
+      </section>
+
+      <section class="upgrade-section">
+        <div class="section-title">🔥 반격 스킬 업그레이드</div>
+        <div id="upgradeList"></div>
+      </section>
+    </section>
+
+    <!-- ==================== 3. 종료하기 페이지 (BUG-003) ==================== -->
+    <section id="exitScreen" class="screen-view hero-screen" style="display:none">
+      <div class="hero-header">
+        <span class="ver-pill">SESSION SUMMARY · AUTO SAVED</span>
+        <h2 class="hero-title" style="font-size:28px;">🚪 오늘의 반격 종료</h2>
+        <p class="hero-subtitle">오늘 쌓인 직무 스트레스를 통쾌하게 날렸습니다!</p>
+      </div>
+
+      <div class="summary-card">
+        <div class="save-verified-box">✅ CoreStorage 자동 저장 완료 (진행 데이터가 안전하게 보관됨)</div>
+        <div class="stat-grid-2">
+          <div class="stat-box">
+            <div class="stat-k">이번 세션 격파 상사</div>
+            <div id="exitSessionDefeated" class="stat-v cyan">0명</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-k">세션 최고 콤보</div>
+            <div id="exitSessionCombo" class="stat-v gold">0 COMBO</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-k">누적 사이다 데미지</div>
+            <div id="exitSessionDamage" class="stat-v">0 DMG</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-k">현재 저장 위치</div>
+            <div id="exitCurrentStage" class="stat-v">STAGE 1</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="exitDoneNotice" class="exit-done-box">
+        🎉 저장이 완료되었습니다! 이제 안심하고 퇴근(앱/탭 종료)하셔도 됩니다.
+      </div>
+
+      <div class="hero-actions">
+        <button id="exitResumeBtn" class="btn-attack">🔥 계속 반격하기</button>
+        <button id="exitToStartBtn" class="modal-btn secondary">🏠 시작 페이지로 돌아가기</button>
+        <button id="exitConfirmBtn" class="modal-btn danger">🛑 저장 확인 및 앱 종료하기</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Google 공식 테스트 AdMob 하단 배너 영역 -->
+  <div class="ad-banner-slot">
+    [AdMob TEST BANNER · ca-app-pub-3940256099942544/6300978111]
+  </div>
+
+  <!-- Stage Clear Modal (Overtime Defense or Auto-Advance OFF) -->
+  <div id="clearModal" class="modal-backdrop">
+    <div class="modal-card">
+      <h3 id="clearTitle">🫧 사이다 격파!</h3>
+      <p id="clearDesc">상사를 완벽하게 반격했습니다!</p>
+      <div id="clearRewardText" style="font-size:24px;font-weight:900;color:#38bdf8;margin-bottom:10px;">+120 포인트</div>
+      <button id="claimDoubleBtn" class="modal-btn primary">🎬 광고 보고 보상 2배 받기</button>
+      <button id="claimNormalBtn" class="modal-btn secondary">기본 보상 받고 다음 스테이지</button>
+    </div>
+  </div>
+
+  <!-- Overtime Fail Modal -->
+  <div id="failModal" class="modal-backdrop">
+    <div class="modal-card">
+      <h3>😵 야근 공격에 멘탈 소진!</h3>
+      <p>CRITICAL 타이밍을 맞추면 날아오는 야근 폭탄을 즉시 격추할 수 있습니다.</p>
+      <button id="retryStageBtn" class="modal-btn primary">다시 반격하기</button>
+    </div>
+  </div>
+
+  <!-- Boss Customizer Modal -->
+  <div id="bossModal" class="modal-backdrop">
+    <div class="modal-card">
+      <h3>👔 타겟 상사 커스텀</h3>
+      <p>원터치 프리셋을 고르거나 이름/직급을 직접 입력하세요. (인증카드 공유 시 자동 마스킹)</p>
+      <input id="bossNameInput" class="form-field" type="text" maxlength="10" placeholder="예: 최상무" />
+      <select id="bossRankSelect" class="form-field">
+        <option value="0">Lv.1 대리 (★☆☆☆)</option>
+        <option value="1">Lv.2 과장 (★★☆☆)</option>
+        <option value="2">Lv.3 부장 (★★★☆)</option>
+        <option value="3">Lv.4 임원/상무 (★★★★ 최종빌런)</option>
+      </select>
+      <div id="presetGrid" class="preset-grid"></div>
+      <button id="saveBossCustomBtn" class="modal-btn primary">적용하기</button>
+      <button id="closeBossModalBtn" class="modal-btn secondary">닫기</button>
+    </div>
+  </div>
+
+  <!-- Attendance Modal -->
+  <div id="attendanceModal" class="modal-backdrop">
+    <div class="modal-card">
+      <h3>📅 출근길 연속 출석체크</h3>
+      <p id="attStreakNum">1일 연속 출석 중</p>
+      <div style="text-align:left;background:#0f172a;padding:12px;border-radius:12px;font-size:13px;line-height:1.7;">
+        <div>• 매일 출석: +50 사이다 포인트</div>
+        <div>• 3일 연속: <strong>히든 2배 크리티컬 스킬</strong> <span id="attDay3Status"></span></div>
+        <div>• 7일 연속: <strong>+1,000 포인트 대보상</strong> <span id="attDay7Status"></span></div>
+      </div>
+      <button id="closeAttModalBtn" class="modal-btn secondary">확인</button>
+    </div>
+  </div>
+
+  <!-- AdMob Browser Simulation Fallback Modal -->
+  <div id="adSimModal" class="modal-backdrop">
+    <div class="modal-card">
+      <h3 id="adSimTitle">테스트 광고</h3>
+      <p id="adSimTimer">광고 재생 중...</p>
+      <button id="adSimCloseBtn" class="modal-btn primary" disabled>닫기</button>
+    </div>
+  </div>
+
+  <!-- Local Offline Scripts Only (Zero CDN) -->
+  <script src="js/balance-config.js"></script>
+  <script src="js/sound-fx.js"></script>
+  <script src="js/core-bridge.js"></script>
+  <script src="js/game-engine.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

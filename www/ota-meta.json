@@ -1,0 +1,10 @@
+{
+  "appCode": "BOSS",
+  "version": "v0.1.3",
+  "commit": "local",
+  "builtAt": "2026-12-05T04:30:00Z",
+  "otaMode": "github-pages",
+  "pagesUrl": "",
+  "latestApkUrl": "",
+  "latestApkFile": "BOSS-latest.apk"
+}

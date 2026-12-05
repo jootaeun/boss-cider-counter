@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>갤럭시 원클릭 설치 QR 대시보드</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #1e1b4b 0%, #020617 75%);
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Malgun Gothic", "Noto Sans KR", sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .wrap {
+      width: 100%;
+      max-width: 820px;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid #334155;
+      border-radius: 24px;
+      padding: 28px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+    .header { text-align: center; margin-bottom: 22px; }
+    .badge {
+      display: inline-block;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid #38bdf8;
+      color: #38bdf8;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 5px 14px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 28px;
+      font-weight: 900;
+      background: linear-gradient(90deg, #38bdf8, #facc15);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .meta { margin-top: 8px; font-size: 13px; color: #94a3b8; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 18px;
+    }
+    .card {
+      background: #1e293b;
+      border: 2px solid #334155;
+      border-radius: 20px;
+      padding: 20px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+    .card.apk { border-color: #facc15; }
+    .card.ota { border-color: #38bdf8; }
+    .card h2 { margin: 0; font-size: 18px; font-weight: 900; }
+    .card.apk h2 { color: #fde047; }
+    .card.ota h2 { color: #7dd3fc; }
+    .card p { margin: 0; font-size: 13px; color: #cbd5e1; line-height: 1.45; }
+    .qr-box {
+      background: #ffffff;
+      padding: 14px;
+      border-radius: 16px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+    }
+    .qr-box canvas { display: block; image-rendering: pixelated; }
+    .url-box {
+      width: 100%;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 11px;
+      color: #94a3b8;
+      word-break: break-all;
+      text-align: left;
+    }
+    .btn-row { display: flex; gap: 8px; width: 100%; }
+    .btn {
+      flex: 1;
+      padding: 10px 12px;
+      border: none;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      text-decoration: none;
+      text-align: center;
+    }
+    .btn.primary { background: #facc15; color: #0f172a; }
+    .btn.cyan { background: #38bdf8; color: #0f172a; }
+    .btn.ghost { background: #334155; color: #f8fafc; }
+    .footer-tip {
+      margin-top: 20px;
+      padding: 14px 16px;
+      background: rgba(14, 165, 233, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      border-radius: 14px;
+      font-size: 13px;
+      color: #e0f2fe;
+      line-height: 1.55;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header">
+      <div id="statusBadge" class="badge">DEPLOY COMPLETE · OPTION B (QR)</div>
+      <h1 id="titleText">📱 갤럭시 폰 1초 스캔 테스트</h1>
+      <div id="metaText" class="meta">빌드 정보 로드 중...</div>
+    </div>
+
+    <div class="grid">
+      <div class="card apk">
+        <h2>📥 1탭 APK 설치 QR (최초 1회)</h2>
+        <p>갤럭시 카메라로 스캔하면 압축 없는<br /><strong>최신 APK</strong>가 즉시 다운로드됩니다.</p>
+        <div class="qr-box"><canvas id="apkQr" width="232" height="232"></canvas></div>
+        <div id="apkUrlText" class="url-box"></div>
+        <div class="btn-row">
+          <a id="apkOpenBtn" class="btn primary" target="_blank" rel="noopener noreferrer">브라우저로 열기</a>
+          <button class="btn ghost" onclick="copyText(DEPLOY_INFO.apkUrl, this)">주소 복사</button>
+        </div>
+      </div>
+
+      <div class="card ota">
+        <h2>🫧 무설치 OTA 웹/앱 QR (30초 반영)</h2>
+        <p>이미 APK가 설치된 폰은 앱을 열기만 해도<br />자동 갱신되며, 웹에서도 바로 확인 가능합니다.</p>
+        <div class="qr-box"><canvas id="otaQr" width="232" height="232"></canvas></div>
+        <div id="otaUrlText" class="url-box"></div>
+        <div class="btn-row">
+          <a id="otaOpenBtn" class="btn cyan" target="_blank" rel="noopener noreferrer">웹 프리뷰 열기</a>
+          <button class="btn ghost" onclick="copyText(DEPLOY_INFO.otaUrl, this)">주소 복사</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer-tip">
+      <strong>💡 갤럭시 테스트 팁:</strong>
+      1) 최초 1회만 왼쪽 <strong>APK QR</strong>을 카메라로 스캔해 설치하세요.
+      2) 다음 패치부터는 앱을 열거나 시작 화면의 <strong>[🔄 OTA 즉시 갱신]</strong>만 누르면 APK 재설치 없이 바로 반영됩니다.
+      <span id="actionsLinkWrap"></span>
+    </div>
+  </div>
+
+  <script>
+    const DEPLOY_INFO = __DEPLOY_INFO_JSON__;
+
+    // Pure-JS QR Code Encoder (Byte Mode, ECC-L, Versions 1..10, OpenCV Verified)
+    const QR = (() => {
+      const EXP = new Array(512).fill(0);
+      const LOG = new Array(256).fill(0);
+      let x = 1;
+      for (let i = 0; i < 255; i++) {
+        EXP[i] = x;
+        LOG[x] = i;
+        x <<= 1;
+        if (x & 0x100) x ^= 0x11d;
+      }
+      for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+
+      const gfMul = (a, b) => (a === 0 || b === 0) ? 0 : EXP[LOG[a] + LOG[b]];
+
+      function rsGenPoly(deg) {
+        let poly = [1];
+        for (let i = 0; i < deg; i++) {
+          const nxt = new Array(poly.length + 1).fill(0);
+          for (let j = 0; j < poly.length; j++) {
+            nxt[j] ^= poly[j];
+            nxt[j + 1] ^= gfMul(poly[j], EXP[i]);
+          }
+          poly = nxt;
+        }
+        return poly;
+      }
+
+      function rsEncode(data, ecLen) {
+        const gen = rsGenPoly(ecLen);
+        const res = data.concat(new Array(ecLen).fill(0));
+        for (let i = 0; i < data.length; i++) {
+          const coef = res[i];
+          if (coef !== 0) {
+            for (let j = 1; j < gen.length; j++) {
+              res[i + j] ^= gfMul(gen[j], coef);
+            }
+          }
+        }
+        return res.slice(data.length);
+      }
+
+      const VER_INFO = {
+        1:  [19,  7,  1, 19, 0, 0, []],
+        2:  [34,  10, 1, 34, 0, 0, [6, 18]],
+        3:  [55,  15, 1, 55, 0, 0, [6, 22]],
+        4:  [80,  20, 1, 80, 0, 0, [6, 26]],
+        5:  [108, 26, 1, 108, 0, 0, [6, 30]],
+        6:  [136, 18, 2, 68, 0, 0, [6, 34]],
+        7:  [156, 20, 2, 78, 0, 0, [6, 22, 38]],
+        8:  [194, 24, 2, 97, 0, 0, [6, 24, 42]],
+        9:  [232, 30, 2, 116, 0, 0, [6, 26, 46]],
+        10: [274, 18, 2, 68, 2, 69, [6, 28, 50]]
+      };
+      const VER_BITS = { 7: 0x07C94, 8: 0x085BC, 9: 0x09A99, 10: 0x0A4D3 };
+      const FMT_BITS_L = [0x77C4, 0x72F3, 0x7DAA, 0x789D, 0x662F, 0x6318, 0x6C41, 0x6976];
+
+      function encode(text) {
+        const raw = Array.from(new TextEncoder().encode(text));
+        let ver = null;
+        for (let v = 1; v <= 10; v++) {
+          const totData = VER_INFO[v][0];
+          const ccBits = v <= 9 ? 8 : 16;
+          if (4 + ccBits + 8 * raw.length <= totData * 8) {
+            ver = v;
+            break;
+          }
+        }
+        if (!ver) return null;
+
+        const [totData, ecPerBlk, b1, d1, b2, d2, aligns] = VER_INFO[ver];
+        const ccBits = ver <= 9 ? 8 : 16;
+        const bits = [];
+        const pushBits = (val, n) => {
+          for (let i = n - 1; i >= 0; i--) bits.push((val >> i) & 1);
+        };
+
+        pushBits(0b0100, 4);
+        pushBits(raw.length, ccBits);
+        raw.forEach((b) => pushBits(b, 8));
+        pushBits(0, Math.min(4, totData * 8 - bits.length));
+        while (bits.length % 8 !== 0) bits.push(0);
+
+        const cw = [];
+        for (let i = 0; i < bits.length; i += 8) {
+          let byte = 0;
+          for (let j = 0; j < 8; j++) byte = (byte << 1) | bits[i + j];
+          cw.push(byte);
+        }
+        const pads = [0xEC, 0x11];
+        let pidx = 0;
+        while (cw.length < totData) cw.push(pads[pidx++ & 1]);
+
+        const dataBlocks = [];
+        const ecBlocks = [];
+        let offset = 0;
+        for (let i = 0; i < b1; i++) {
+          const blk = cw.slice(offset, offset + d1);
+          offset += d1;
+          dataBlocks.push(blk);
+          ecBlocks.push(rsEncode(blk, ecPerBlk));
+        }
+        for (let i = 0; i < b2; i++) {
+          const blk = cw.slice(offset, offset + d2);
+          offset += d2;
+          dataBlocks.push(blk);
+          ecBlocks.push(rsEncode(blk, ecPerBlk));
+        }
+
+        const finalCw = [];
+        const maxD = Math.max(d1, d2);
+        for (let i = 0; i < maxD; i++) {
+          for (const blk of dataBlocks) if (i < blk.length) finalCw.push(blk[i]);
+        }
+        for (let i = 0; i < ecPerBlk; i++) {
+          for (const blk of ecBlocks) finalCw.push(blk[i]);
+        }
+
+        const size = 17 + 4 * ver;
+        const grid = Array.from({ length: size }, () => new Array(size).fill(0));
+        const isFunc = Array.from({ length: size }, () => new Array(size).fill(false));
+        const setFunc = (r, c, val) => {
+          grid[r][c] = val ? 1 : 0;
+          isFunc[r][c] = true;
+        };
+
+        const drawFinder = (r0, c0) => {
+          for (let dr = -1; dr <= 7; dr++) {
+            for (let dc = -1; dc <= 7; dc++) {
+              const r = r0 + dr, c = c0 + dc;
+              if (r >= 0 && r < size && c >= 0 && c < size) {
+                const inOuter = dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6;
+                const onBorder = dr === 0 || dr === 6 || dc === 0 || dc === 6;
+                const inCenter = dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4;
+                setFunc(r, c, inOuter && (onBorder || inCenter));
+              }
+            }
+          }
+        };
+        drawFinder(0, 0);
+        drawFinder(0, size - 7);
+        drawFinder(size - 7, 0);
+
+        for (const r0 of aligns) {
+          for (const c0 of aligns) {
+            if (isFunc[r0][c0]) continue;
+            for (let dr = -2; dr <= 2; dr++) {
+              for (let dc = -2; dc <= 2; dc++) {
+                setFunc(r0 + dr, c0 + dc, Math.max(Math.abs(dr), Math.abs(dc)) !== 1);
+              }
+            }
+          }
+        }
+
+        for (let i = 8; i < size - 8; i++) {
+          if (!isFunc[6][i]) setFunc(6, i, i % 2 === 0);
+          if (!isFunc[i][6]) setFunc(i, 6, i % 2 === 0);
+        }
+        setFunc(size - 8, 8, true);
+
+        for (let i = 0; i < 9; i++) {
+          if (!isFunc[8][i]) setFunc(8, i, false);
+          if (!isFunc[i][8]) setFunc(i, 8, false);
+        }
+        for (let i = 0; i < 8; i++) {
+          setFunc(8, size - 1 - i, false);
+          setFunc(size - 1 - i, 8, false);
+        }
+
+        if (ver >= 7) {
+          const vb = VER_BITS[ver];
+          for (let i = 0; i < 18; i++) {
+            const bit = (vb >> i) & 1;
+            const r = Math.floor(i / 3);
+            const c = size - 11 + (i % 3);
+            setFunc(r, c, bit);
+            setFunc(c, r, bit);
+          }
+        }
+
+        const dataBits = [];
+        for (const b of finalCw) {
+          for (let i = 7; i >= 0; i--) dataBits.push((b >> i) & 1);
+        }
+
+        let bitIdx = 0;
+        let upward = true;
+        let col = size - 1;
+        while (col > 0) {
+          if (col === 6) col--;
+          for (let step = 0; step < size; step++) {
+            const row = upward ? (size - 1 - step) : step;
+            for (const dc of [0, -1]) {
+              const c = col + dc;
+              if (!isFunc[row][c]) {
+                grid[row][c] = bitIdx < dataBits.length ? dataBits[bitIdx++] : 0;
+              }
+            }
+          }
+          upward = !upward;
+          col -= 2;
+        }
+
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            if (!isFunc[r][c] && ((r + c) % 2 === 0)) grid[r][c] ^= 1;
+          }
+        }
+        const fb = FMT_BITS_L[0];
+        for (let i = 0; i < 6; i++) grid[8][i] = (fb >> (14 - i)) & 1;
+        grid[8][7] = (fb >> 8) & 1;
+        grid[8][8] = (fb >> 7) & 1;
+        grid[7][8] = (fb >> 6) & 1;
+        for (let i = 0; i < 6; i++) grid[5 - i][8] = (fb >> (5 - i)) & 1;
+        for (let i = 0; i < 8; i++) grid[8][size - 1 - i] = (fb >> i) & 1;
+        for (let i = 0; i < 7; i++) grid[size - 1 - i][8] = (fb >> (14 - i)) & 1;
+
+        return grid;
+      }
+
+      function renderToCanvas(canvas, text) {
+        const mat = encode(text);
+        if (!mat) {
+          const img = new Image();
+          img.width = 232;
+          img.height = 232;
+          img.src = "https://api.qrserver.com/v1/create-qr-code/?size=232x232&data=" + encodeURIComponent(text);
+          canvas.replaceWith(img);
+          return;
+        }
+        const n = mat.length;
+        const quiet = 4;
+        const total = n + quiet * 2;
+        const scale = Math.max(4, Math.floor(232 / total));
+        const px = total * scale;
+        canvas.width = px;
+        canvas.height = px;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, px, px);
+        ctx.fillStyle = "#000000";
+        for (let r = 0; r < n; r++) {
+          for (let c = 0; c < n; c++) {
+            if (mat[r][c]) {
+              ctx.fillRect((c + quiet) * scale, (r + quiet) * scale, scale, scale);
+            }
+          }
+        }
+      }
+
+      return { renderToCanvas };
+    })();
+
+    function copyText(text, btn) {
+      navigator.clipboard.writeText(text).then(() => {
+        const old = btn.textContent;
+        btn.textContent = "✅ 복사 완료";
+        setTimeout(() => (btn.textContent = old), 1500);
+      });
+    }
+
+    (function init() {
+      document.getElementById("titleText").textContent = `📱 ${DEPLOY_INFO.appName} (${DEPLOY_INFO.appCode} ${DEPLOY_INFO.version})`;
+      document.getElementById("statusBadge").textContent = `${DEPLOY_INFO.modeLabel} · 커밋 #${DEPLOY_INFO.commit}`;
+      document.getElementById("metaText").textContent = `저장소: ${DEPLOY_INFO.repoFull} · 배포 시각: ${DEPLOY_INFO.builtAt}`;
+
+      document.getElementById("apkUrlText").textContent = DEPLOY_INFO.apkUrl;
+      document.getElementById("apkOpenBtn").href = DEPLOY_INFO.apkUrl;
+      QR.renderToCanvas(document.getElementById("apkQr"), DEPLOY_INFO.apkUrl);
+
+      document.getElementById("otaUrlText").textContent = DEPLOY_INFO.otaUrl;
+      document.getElementById("otaOpenBtn").href = DEPLOY_INFO.otaUrl;
+      QR.renderToCanvas(document.getElementById("otaQr"), DEPLOY_INFO.otaUrl);
+
+      if (DEPLOY_INFO.actionsUrl) {
+        document.getElementById("actionsLinkWrap").innerHTML =
+          ` (<a href="${DEPLOY_INFO.actionsUrl}" target="_blank" style="color:#7dd3fc;">GitHub Actions 로그 보기</a>)`;
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "appId": "com.jtw.boss",
+  "appName": "사이다 반격",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "AdMob": {
+      "appId": "ca-app-pub-3940256099942544~3347511713",
+      "initializeForTesting": true
+    }
+  }
+}

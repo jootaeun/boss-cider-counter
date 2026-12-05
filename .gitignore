@@ -1,0 +1,13 @@
+node_modules/
+android/
+.DS_Store
+*.log
+*.keystore
+*.jks
+local.properties
+dist/
+*-latest.apk
+capacitor.config.offline.bak.json
+scripts/deploy-qr.html
+.last-patch-deployed.txt
+.apk-installed-once

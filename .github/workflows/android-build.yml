@@ -1,0 +1,225 @@
+name: Android Capacitor CI/CD + GitHub Pages OTA (CORE_APP v1.2.1)
+
+on:
+  push:
+    branches: [ "main" ]
+    tags: [ "v*" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "core-app-pages-and-android"
+  cancel-in-progress: false
+
+jobs:
+  deploy-ota-pages:
+    name: Deploy GitHub Pages OTA (www)
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Stamp Live OTA Metadata (www/ota-meta.json)
+        run: |
+          node -e '
+            const fs = require("fs");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            const appCode = (pkg.appCode || "APP").toUpperCase();
+            const owner = process.env.GITHUB_REPOSITORY_OWNER;
+            const fullRepo = process.env.GITHUB_REPOSITORY;
+            const repoName = fullRepo.split("/")[1];
+            const apkFileName = `${appCode}-latest.apk`;
+            const meta = {
+              appCode,
+              version: "v" + pkg.version,
+              commit: (process.env.GITHUB_SHA || "").slice(0, 7),
+              builtAt: new Date().toISOString(),
+              otaMode: "github-pages",
+              pagesUrl: `https://${owner}.github.io/${repoName}`,
+              latestApkFile: apkFileName,
+              latestApkUrl: `https://github.com/${fullRepo}/releases/download/latest-debug/${apkFileName}`
+            };
+            fs.writeFileSync("www/ota-meta.json", JSON.stringify(meta, null, 2) + "\n");
+            fs.writeFileSync("www/.nojekyll", "");
+            console.log("Generated www/ota-meta.json:", meta);
+          '
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload www Artifact for GitHub Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "www"
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+  build-android:
+    name: Build Debug APK (OTA Linked) & Release AAB (Offline)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Install Dependencies
+        run: npm install
+
+      - name: Resolve App Code & Stamp Bundled OTA Metadata
+        id: app_meta
+        run: |
+          node -e '
+            const fs = require("fs");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            const appCode = (pkg.appCode || "APP").toUpperCase();
+            const owner = process.env.GITHUB_REPOSITORY_OWNER;
+            const fullRepo = process.env.GITHUB_REPOSITORY;
+            const repoName = fullRepo.split("/")[1];
+            const apkFileName = `${appCode}-latest.apk`;
+            const meta = {
+              appCode,
+              version: "v" + pkg.version,
+              commit: (process.env.GITHUB_SHA || "").slice(0, 7),
+              builtAt: new Date().toISOString(),
+              otaMode: "github-pages",
+              pagesUrl: `https://${owner}.github.io/${repoName}`,
+              latestApkFile: apkFileName,
+              latestApkUrl: `https://github.com/${fullRepo}/releases/download/latest-debug/${apkFileName}`
+            };
+            fs.writeFileSync("www/ota-meta.json", JSON.stringify(meta, null, 2) + "\n");
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `app_code=${appCode}\napk_file=${apkFileName}\n`);
+          '
+
+      - name: Configure Debug OTA Live URL in capacitor.config.json
+        run: |
+          cp capacitor.config.json capacitor.config.offline.bak.json
+          node -e '
+            const fs = require("fs");
+            const cfg = JSON.parse(fs.readFileSync("capacitor.config.json", "utf8"));
+            const owner = process.env.GITHUB_REPOSITORY_OWNER;
+            const repoName = process.env.GITHUB_REPOSITORY.split("/")[1];
+            const pagesUrl = `https://${owner}.github.io/${repoName}`;
+            cfg.server = {
+              url: pagesUrl,
+              cleartext: false,
+              allowNavigation: [`${owner}.github.io`]
+            };
+            fs.writeFileSync("capacitor.config.json", JSON.stringify(cfg, null, 2) + "\n");
+            console.log("Debug OTA server.url injected:", pagesUrl);
+          '
+
+      - name: Ensure Android Platform & Capacitor Sync (Debug OTA)
+        run: |
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+
+      - name: Inject AdMob App ID into AndroidManifest
+        env:
+          ADMOB_APP_ID_SECRET: ${{ secrets.ADMOB_APP_ID }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const manifestPath = "android/app/src/main/AndroidManifest.xml";
+            const appId = process.env.ADMOB_APP_ID_SECRET || "ca-app-pub-3940256099942544~3347511713";
+            let xml = fs.readFileSync(manifestPath, "utf8");
+            if (!xml.includes("com.google.android.gms.ads.APPLICATION_ID")) {
+              const metaTag = `    <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="${appId}" />\n    </application>`;
+              xml = xml.replace("</application>", metaTag);
+              fs.writeFileSync(manifestPath, xml, "utf8");
+              console.log("Injected AdMob APPLICATION_ID into AndroidManifest.xml");
+            }
+          '
+
+      - name: Grant Gradle Execute Permission
+        run: chmod +x android/gradlew
+
+      - name: Build Debug APK (OTA Enabled)
+        run: |
+          cd android
+          ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk "../${{ steps.app_meta.outputs.apk_file }}"
+
+      - name: Upload Debug APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.app_meta.outputs.app_code }}-debug-apk-${{ github.sha }}
+          path: ${{ steps.app_meta.outputs.apk_file }}
+
+      - name: Publish 1-Tap Direct Download APK (latest-debug Rolling Release)
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest-debug
+          name: "${{ steps.app_meta.outputs.app_code }} 최신 테스트 APK (1탭 직링크 · OTA 자동 업데이트 지원)"
+          body: |
+            - **최신 커밋:** `${{ github.sha }}`
+            - **무설치 OTA 주소:** https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
+            - **1탭 직접 다운로드:** `${{ steps.app_meta.outputs.apk_file }}` (최초 1회 설치 후에는 앱을 열 때마다 GitHub Pages에서 자동 업데이트됩니다)
+          prerelease: true
+          make_latest: false
+          files: ${{ steps.app_meta.outputs.apk_file }}
+
+      - name: Restore Offline Local Bundle Config for Store Release AAB
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          mv capacitor.config.offline.bak.json capacitor.config.json
+          npx cap sync android
+
+      - name: Build Signed Release AAB (100% Offline Bundle on Tag v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > android/app/release.keystore
+            cd android
+            ./gradlew bundleRelease \
+              -Pandroid.injected.signing.store.file=release.keystore \
+              -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
+              -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+              -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
+          else
+            echo "WARNING: ANDROID_KEYSTORE_BASE64 secret not set. Building unsigned release bundle."
+            cd android
+            ./gradlew bundleRelease
+          fi
+
+      - name: Publish Store Release AAB (On Tag v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            android/app/build/outputs/bundle/release/*.aab
+            ${{ steps.app_meta.outputs.apk_file }}
+          generate_release_notes: true
